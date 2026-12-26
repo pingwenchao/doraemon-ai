@@ -190,12 +190,12 @@ Copy-Item .env.example .env
 | **Milestone 1** | 软件版核心闭环（流式大脑 + 情绪标签 + 并行 TTS + SQLite 记忆 + 5 件道具 + SVG 动态前端） | ✅ 已完成 (v0.1) | — |
 | **Milestone 2** | 接入本地 SenseVoice (FunASR) 语音识别与 Silero VAD 端点检测 | ⏳ 规划中 | [#1](https://github.com/pingwenchao/doraemon-ai/issues/1) |
 | **Milestone 2** | 接入本地 CosyVoice / GPT-SoVITS 低延迟流式语音合成 | ⏳ 规划中 | [#2](https://github.com/pingwenchao/doraemon-ai/issues/2) |
-| **Milestone 2** | 引入自定义离线语音唤醒词（openWakeWord：“哆啦A梦”） | ⏳ 规划中 | [#3](https://github.com/pingwenchao/doraemon-ai/issues/3) |
-| **Milestone 2** | 四次元口袋接入标准 MCP (Model Context Protocol) 生态 | ⏳ 规划中 | [#4](https://github.com/pingwenchao/doraemon-ai/issues/4) |
-| **Milestone 2** | 长期记忆升级：语义向量检索 / Mem0 与每日「观察日记」主动关怀 | ⏳ 规划中 | [#5](https://github.com/pingwenchao/doraemon-ai/issues/5) |
-| **Milestone 3** | 使用 Tauri / Electron 打包透明无边框桌面悬浮窗桌宠 | ⏳ 规划中 | [#6](https://github.com/pingwenchao/doraemon-ai/issues/6) |
-| **Milestone 3** | 形象引擎升级：支持 3D (Three.js/VRM/GLB) 与 Live2D 模型切换 | ⏳ 规划中 | [#7](https://github.com/pingwenchao/doraemon-ai/issues/7) |
-| **Milestone 4** | 树莓派 / ESP32 实体机器猫硬件客户端对接方案 | ⏳ 规划中 | [#8](https://github.com/pingwenchao/doraemon-ai/issues/8) |
+| **Milestone 2** | 引入自定义离线语音唤醒词（openWakeWord：哆啦A梦） | ⏳ 规划中 | [#8](https://github.com/pingwenchao/doraemon-ai/issues/8) |
+| **Milestone 2** | 四次元口袋接入标准 MCP (Model Context Protocol) 生态 | ⏳ 规划中 | [#3](https://github.com/pingwenchao/doraemon-ai/issues/3) |
+| **Milestone 2** | 长期记忆升级：语义向量检索 / Mem0 与每日「观察日记」主动关怀 | ⏳ 规划中 | [#4](https://github.com/pingwenchao/doraemon-ai/issues/4) |
+| **Milestone 3** | 使用 Tauri / Electron 打包透明无边框桌面悬浮窗桌宠 | ⏳ 规划中 | [#5](https://github.com/pingwenchao/doraemon-ai/issues/5) |
+| **Milestone 3** | 形象引擎升级：支持 3D (Three.js/VRM/GLB) 与 Live2D 模型切换 | ⏳ 规划中 | [#6](https://github.com/pingwenchao/doraemon-ai/issues/6) |
+| **Milestone 4** | 树莓派 / ESP32 实体机器猫硬件客户端对接方案 | ⏳ 规划中 | [#7](https://github.com/pingwenchao/doraemon-ai/issues/7) |
 
 ---
 
