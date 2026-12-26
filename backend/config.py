@@ -15,6 +15,9 @@ DB_PATH = DATA_DIR / "doraemon.db"
 
 VALID_PROVIDERS = ("deepseek", "gemini", "ollama", "custom")
 VALID_TTS_PROVIDERS = ("edge", "cosyvoice", "gptsovits", "none")
+VALID_ASR_PROVIDERS = ("browser", "sensevoice")
+VALID_WAKE_ENGINES = ("browser", "openwakeword")
+VALID_MEMORY_BACKENDS = ("hybrid", "sqlite", "mem0")
 
 # 允许通过 API 更新并写入 .env 的字段映射：api_field -> (settings_attr, env_key)
 CONFIG_FIELD_MAP: dict[str, tuple[str, str]] = {
@@ -31,16 +34,56 @@ CONFIG_FIELD_MAP: dict[str, tuple[str, str]] = {
     "custom_base_url": ("custom_base_url", "CUSTOM_BASE_URL"),
     "custom_model": ("custom_model", "CUSTOM_MODEL"),
     "custom_supports_vision": ("custom_supports_vision", "CUSTOM_SUPPORTS_VISION"),
+    # TTS (#2)
     "tts_provider": ("tts_provider", "TTS_PROVIDER"),
     "edge_tts_voice": ("edge_tts_voice", "EDGE_TTS_VOICE"),
     "edge_tts_rate": ("edge_tts_rate", "EDGE_TTS_RATE"),
     "edge_tts_pitch": ("edge_tts_pitch", "EDGE_TTS_PITCH"),
     "cosyvoice_url": ("cosyvoice_url", "COSYVOICE_URL"),
+    "cosyvoice_mode": ("cosyvoice_mode", "COSYVOICE_MODE"),
+    "cosyvoice_prompt_audio": ("cosyvoice_prompt_audio", "COSYVOICE_PROMPT_AUDIO"),
+    "cosyvoice_prompt_text": ("cosyvoice_prompt_text", "COSYVOICE_PROMPT_TEXT"),
+    "cosyvoice_stream": ("cosyvoice_stream", "COSYVOICE_STREAM"),
     "gptsovits_url": ("gptsovits_url", "GPTSOVITS_URL"),
+    "gptsovits_ref_audio": ("gptsovits_ref_audio", "GPTSOVITS_REF_AUDIO"),
+    "gptsovits_prompt_text": ("gptsovits_prompt_text", "GPTSOVITS_PROMPT_TEXT"),
+    "gptsovits_prompt_lang": ("gptsovits_prompt_lang", "GPTSOVITS_PROMPT_LANG"),
+    "gptsovits_text_lang": ("gptsovits_text_lang", "GPTSOVITS_TEXT_LANG"),
+    # ASR & VAD (#1)
+    "asr_provider": ("asr_provider", "ASR_PROVIDER"),
+    "sensevoice_model": ("sensevoice_model", "SENSEVOICE_MODEL"),
+    "sensevoice_device": ("sensevoice_device", "SENSEVOICE_DEVICE"),
+    "vad_enabled": ("vad_enabled", "VAD_ENABLED"),
+    "vad_threshold": ("vad_threshold", "VAD_THRESHOLD"),
+    "vad_silence_ms": ("vad_silence_ms", "VAD_SILENCE_MS"),
+    # Wake word (#8)
+    "wake_word_enabled": ("wake_word_enabled", "WAKE_WORD_ENABLED"),
+    "wake_word_engine": ("wake_word_engine", "WAKE_WORD_ENGINE"),
+    "wake_word_phrases": ("wake_word_phrases", "WAKE_WORD_PHRASES"),
+    "wake_word_model_path": ("wake_word_model_path", "WAKE_WORD_MODEL_PATH"),
+    "wake_word_threshold": ("wake_word_threshold", "WAKE_WORD_THRESHOLD"),
+    # MCP (#3)
+    "mcp_config_path": ("mcp_config_path", "MCP_CONFIG_PATH"),
+    # Memory & Proactive (#4)
+    "memory_backend": ("memory_backend", "MEMORY_BACKEND"),
+    "proactive_care_enabled": ("proactive_care_enabled", "PROACTIVE_CARE_ENABLED"),
+    "proactive_cooldown_minutes": ("proactive_cooldown_minutes", "PROACTIVE_COOLDOWN_MINUTES"),
+    "dnd_start": ("dnd_start", "DND_START"),
+    "dnd_end": ("dnd_end", "DND_END"),
+    # General
     "user_nickname": ("user_nickname", "USER_NICKNAME"),
 }
 
 SECRET_FIELDS = {"deepseek_api_key", "gemini_api_key", "custom_api_key"}
+BOOL_FIELDS = {
+    "custom_supports_vision",
+    "cosyvoice_stream",
+    "vad_enabled",
+    "wake_word_enabled",
+    "proactive_care_enabled",
+}
+FLOAT_FIELDS = {"vad_threshold", "wake_word_threshold"}
+INT_FIELDS = {"vad_silence_ms", "proactive_cooldown_minutes"}
 
 
 class Settings(BaseSettings):
@@ -68,12 +111,46 @@ class Settings(BaseSettings):
     custom_model: str = ""
     custom_supports_vision: bool = False
 
+    # TTS (#2)
     tts_provider: str = "edge"
     edge_tts_voice: str = "zh-CN-XiaoyiNeural"
     edge_tts_rate: str = "+5%"
     edge_tts_pitch: str = "+8Hz"
     cosyvoice_url: str = "http://127.0.0.1:9880"
+    cosyvoice_mode: str = "zero_shot"
+    cosyvoice_prompt_audio: str = ""
+    cosyvoice_prompt_text: str = ""
+    cosyvoice_stream: bool = True
     gptsovits_url: str = "http://127.0.0.1:9880"
+    gptsovits_ref_audio: str = ""
+    gptsovits_prompt_text: str = ""
+    gptsovits_prompt_lang: str = "zh"
+    gptsovits_text_lang: str = "zh"
+
+    # ASR & VAD (#1)
+    asr_provider: str = "browser"
+    sensevoice_model: str = "iic/SenseVoiceSmall"
+    sensevoice_device: str = "cuda:0"
+    vad_enabled: bool = False
+    vad_threshold: float = 0.035
+    vad_silence_ms: int = 1100
+
+    # Wake word (#8)
+    wake_word_enabled: bool = False
+    wake_word_engine: str = "browser"
+    wake_word_phrases: str = "哆啦A梦,哆啦a梦,蓝胖子,doraemon"
+    wake_word_model_path: str = ""
+    wake_word_threshold: float = 0.5
+
+    # MCP (#3)
+    mcp_config_path: str = "mcp_servers.json"
+
+    # Memory & Proactive (#4)
+    memory_backend: str = "hybrid"
+    proactive_care_enabled: bool = True
+    proactive_cooldown_minutes: int = 45
+    dnd_start: str = "23:30"
+    dnd_end: str = "08:00"
 
     user_nickname: str = "大雄"
     host: str = "127.0.0.1"
@@ -177,7 +254,40 @@ def get_safe_status(settings: Settings) -> dict[str, Any]:
             "edge_tts_rate": settings.edge_tts_rate,
             "edge_tts_pitch": settings.edge_tts_pitch,
             "cosyvoice_url": settings.cosyvoice_url,
+            "cosyvoice_mode": settings.cosyvoice_mode,
+            "cosyvoice_prompt_audio": settings.cosyvoice_prompt_audio,
+            "cosyvoice_prompt_text": settings.cosyvoice_prompt_text,
+            "cosyvoice_stream": bool(settings.cosyvoice_stream),
             "gptsovits_url": settings.gptsovits_url,
+            "gptsovits_ref_audio": settings.gptsovits_ref_audio,
+            "gptsovits_prompt_text": settings.gptsovits_prompt_text,
+            "gptsovits_prompt_lang": settings.gptsovits_prompt_lang,
+            "gptsovits_text_lang": settings.gptsovits_text_lang,
+        },
+        "asr": {
+            "provider": settings.asr_provider,
+            "sensevoice_model": settings.sensevoice_model,
+            "sensevoice_device": settings.sensevoice_device,
+        },
+        "vad": {
+            "enabled": bool(settings.vad_enabled),
+            "threshold": float(settings.vad_threshold),
+            "silence_ms": int(settings.vad_silence_ms),
+        },
+        "wake": {
+            "enabled": bool(settings.wake_word_enabled),
+            "engine": settings.wake_word_engine,
+            "phrases": settings.wake_word_phrases,
+            "model_path": settings.wake_word_model_path,
+            "threshold": float(settings.wake_word_threshold),
+        },
+        "mcp_config_path": settings.mcp_config_path,
+        "memory_backend": settings.memory_backend,
+        "proactive": {
+            "enabled": bool(settings.proactive_care_enabled),
+            "cooldown_minutes": int(settings.proactive_cooldown_minutes),
+            "dnd_start": settings.dnd_start,
+            "dnd_end": settings.dnd_end,
         },
     }
 
@@ -242,11 +352,36 @@ def update_runtime_config(
             if candidate not in VALID_TTS_PROVIDERS:
                 raise ValueError(f"不支持的 TTS 提供商: {candidate}")
             value = candidate
-        elif api_field == "custom_supports_vision":
+        elif api_field == "asr_provider":
+            candidate = str(raw_value).strip().lower()
+            if candidate not in VALID_ASR_PROVIDERS:
+                raise ValueError(f"不支持的 ASR 提供商: {candidate}")
+            value = candidate
+        elif api_field == "wake_word_engine":
+            candidate = str(raw_value).strip().lower()
+            if candidate not in VALID_WAKE_ENGINES:
+                raise ValueError(f"不支持的唤醒词引擎: {candidate}")
+            value = candidate
+        elif api_field == "memory_backend":
+            candidate = str(raw_value).strip().lower()
+            if candidate not in VALID_MEMORY_BACKENDS:
+                raise ValueError(f"不支持的记忆后端: {candidate}")
+            value = candidate
+        elif api_field in BOOL_FIELDS:
             if isinstance(raw_value, bool):
                 value = raw_value
             else:
                 value = str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+        elif api_field in FLOAT_FIELDS:
+            try:
+                value = float(raw_value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{api_field} 必须是数字") from exc
+        elif api_field in INT_FIELDS:
+            try:
+                value = int(raw_value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{api_field} 必须是整数") from exc
         else:
             value = str(raw_value).strip()
 

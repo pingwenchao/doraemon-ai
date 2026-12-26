@@ -18,6 +18,7 @@
       <div class="topbar-actions">
         <span id="connStatus" class="status-pill offline">连接中…</span>
         <span id="providerPill" class="provider-pill">DeepSeek</span>
+        <button id="wakeToggleBtn" class="icon-btn" title="开启/关闭唤醒词监听（例如：哆啦A梦）">👂 唤醒词: 关</button>
         <button id="toggleSidebarBtn" class="icon-btn" title="展开/收起侧边栏">🧰 控制台</button>
       </div>
     </header>
@@ -241,6 +242,7 @@
           <div class="composer">
             <div class="composer-tools">
               <button id="voiceBtn" class="tool-btn" type="button" title="浏览器语音输入 (zh-CN)">🎙️ 说话</button>
+              <button id="vadBtn" class="tool-btn" type="button" title="自由对话模式：开口自动打断并识别">🗣️ 自由对话</button>
               <button id="screenBtn" class="tool-btn" type="button" title="透视眼镜：截取屏幕让哆啦A梦看">👓 透视眼镜</button>
               <button id="uploadImgBtn" class="tool-btn" type="button" title="上传图片给哆啦A梦看">🖼️ 图片</button>
               <input id="imageFileInput" type="file" accept="image/*" hidden />
@@ -305,16 +307,37 @@
               <h3>长期记忆（记忆面包）</h3>
               <button id="clearHistoryBtn" class="mini-btn danger" type="button">清空对话</button>
             </div>
+            <div class="inline-form">
+              <input id="memorySearchInput" type="text" placeholder="语义搜索记忆（如：美式 / 写代码）…" />
+              <button id="memorySearchBtn" class="mini-btn" type="button">搜索</button>
+            </div>
             <form id="addMemoryForm" class="inline-form">
               <input id="newMemoryInput" type="text" placeholder="手动添加一条记忆…" />
               <button class="mini-btn primary" type="submit">记住</button>
             </form>
             <ul id="memoryList" class="item-list"></ul>
           </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>哆啦A梦观察日记</h3>
+              <button id="genDiaryBtn" class="mini-btn primary" type="button">生成今日日记</button>
+            </div>
+            <ul id="diaryList" class="item-list"></ul>
+          </div>
         </div>
 
         <!-- Tab 2: 四次元口袋 -->
         <div class="tab-panel" id="tab-pocket">
+          <div class="card">
+            <div class="card-head">
+              <h3>MCP 外部工具服务</h3>
+              <button id="reloadMcpBtn" class="mini-btn primary" type="button">重新加载 MCP</button>
+            </div>
+            <ul id="mcpServerList" class="item-list">
+              <li class="muted-item">暂未配置外部 MCP 服务（参考 mcp_servers.example.json）。</li>
+            </ul>
+          </div>
           <div class="card">
             <h3>已装载秘密道具</h3>
             <div id="gadgetCatalog" class="gadget-catalog"></div>
@@ -430,8 +453,65 @@
                 <input id="cfgCosyvoiceUrl" type="text" placeholder="http://127.0.0.1:9880" />
               </label>
               <label>
+                <span>CosyVoice 参考音频 / 文本</span>
+                <div class="dual-inputs">
+                  <input id="cfgCosyvoicePromptAudio" type="text" placeholder="ref.wav 路径" />
+                  <input id="cfgCosyvoicePromptText" type="text" placeholder="参考文本" />
+                </div>
+              </label>
+              <label class="checkbox-label">
+                <input id="cfgCosyvoiceStream" type="checkbox" />
+                <span>CosyVoice 开启流式分片低延迟输出</span>
+              </label>
+              <label>
                 <span>GPT-SoVITS 地址</span>
                 <input id="cfgGptsovitsUrl" type="text" placeholder="http://127.0.0.1:9880" />
+              </label>
+              <label>
+                <span>GPT-SoVITS 参考音频 / 文本</span>
+                <div class="dual-inputs">
+                  <input id="cfgGptsovitsRefAudio" type="text" placeholder="ref.wav 路径" />
+                  <input id="cfgGptsovitsPromptText" type="text" placeholder="参考文本" />
+                </div>
+              </label>
+              <div class="dual-inputs">
+                <button id="checkTtsBtn" class="mini-btn" type="button">🩺 连通性检测</button>
+                <button id="testTtsBtn" class="mini-btn primary" type="button">🔊 测试试听</button>
+              </div>
+              <p id="ttsHealthMsg" class="hint-text"></p>
+            </fieldset>
+
+            <fieldset>
+              <legend>语音识别 (ASR) & 唤醒词 <span id="badgeSensevoice" class="cfg-badge">未装依赖</span></legend>
+              <label>
+                <span>ASR 识别引擎</span>
+                <select id="cfgAsrProvider">
+                  <option value="browser">浏览器原生 (Web Speech zh-CN)</option>
+                  <option value="sensevoice">本地 SenseVoice (需 RTX 4060 依赖)</option>
+                </select>
+              </label>
+              <label>
+                <span>唤醒词列表（逗号分隔）</span>
+                <input id="cfgWakePhrases" type="text" placeholder="哆啦A梦,哆啦a梦,蓝胖子,doraemon" />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>主动关怀 & 免打扰时段</legend>
+              <label class="checkbox-label">
+                <input id="cfgProactiveEnabled" type="checkbox" />
+                <span>开启主动关怀搭话（低体力/熬夜/久未互动）</span>
+              </label>
+              <label>
+                <span>免打扰时段 (开始 / 结束)</span>
+                <div class="dual-inputs">
+                  <input id="cfgDndStart" type="text" placeholder="23:30" />
+                  <input id="cfgDndEnd" type="text" placeholder="08:00" />
+                </div>
+              </label>
+              <label>
+                <span>主动关怀冷却时间（分钟）</span>
+                <input id="cfgProactiveCooldown" type="text" placeholder="45" />
               </label>
             </fieldset>
 

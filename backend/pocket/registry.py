@@ -17,6 +17,8 @@ class Gadget:
     handler: GadgetHandler
     icon: str = "🔔"
     sample_prompt: str = ""
+    requires_confirmation: bool = False
+    source: str = "builtin"
     ui_meta: dict[str, Any] = field(default_factory=dict)
 
     def to_openai_tool(self) -> dict[str, Any]:
@@ -36,6 +38,8 @@ class Gadget:
             "description": self.description,
             "icon": self.icon,
             "sample_prompt": self.sample_prompt,
+            "requires_confirmation": bool(self.requires_confirmation),
+            "source": self.source,
         }
 
 
@@ -45,6 +49,12 @@ class PocketRegistry:
 
     def register(self, gadget: Gadget) -> None:
         self._gadgets[gadget.name] = gadget
+
+    def unregister_by_source(self, source: str) -> int:
+        to_remove = [name for name, g in self._gadgets.items() if g.source == source]
+        for name in to_remove:
+            self._gadgets.pop(name, None)
+        return len(to_remove)
 
     def get(self, name: str) -> Gadget | None:
         return self._gadgets.get(name)
@@ -71,6 +81,7 @@ class PocketRegistry:
                 "gadget_name": gadget.display_name,
                 "icon": gadget.icon,
                 "tool": gadget.name,
+                "source": gadget.source,
                 "ok": bool(payload.get("ok", True)),
                 "result": str(payload.get("result", "")),
             }
@@ -82,6 +93,7 @@ class PocketRegistry:
                 "gadget_name": gadget.display_name,
                 "icon": gadget.icon,
                 "tool": gadget.name,
+                "source": gadget.source,
                 "ok": False,
                 "result": f"使用「{gadget.display_name}」时出错了：{exc}",
             }

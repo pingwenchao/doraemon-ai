@@ -1,8 +1,18 @@
-"""哆啦A梦人设 System Prompt 构建器。"""
+"""哆啦A梦人设 System Prompt 构建器（支持状态机、记忆、观察日记与用户语音情绪注入）。"""
 
 from __future__ import annotations
 
 from typing import Any
+
+
+USER_EMOTION_HINTS = {
+    "happy": "对方听起来心情很开心",
+    "sad": "对方听起来有点低落，请格外温柔安慰",
+    "angry": "对方听起来有点生气/烦躁，请先安抚情绪再帮忙解决问题",
+    "anxious": "对方听起来有点紧张或焦虑，请稳稳地鼓励他",
+    "upset": "对方听起来不太舒服，请体贴一些",
+    "surprised": "对方听起来很惊讶",
+}
 
 
 def _describe_state(state: dict[str, Any]) -> str:
@@ -11,8 +21,16 @@ def _describe_state(state: dict[str, Any]) -> str:
     intimacy = state.get("intimacy", 10)
     dorayaki = state.get("dorayaki_count", 0)
 
-    mood_note = "心情超好" if mood >= 80 else ("心情不错" if mood >= 55 else ("有点郁闷" if mood >= 30 else "非常低落"))
-    energy_note = "元气满满" if energy >= 75 else ("有点小累，好想吃铜锣烧" if energy >= 40 else "快没电了，非常馋铜锣烧")
+    mood_note = (
+        "心情超好"
+        if mood >= 80
+        else ("心情不错" if mood >= 55 else ("有点郁闷" if mood >= 30 else "非常低落"))
+    )
+    energy_note = (
+        "元气满满"
+        if energy >= 75
+        else ("有点小累，好想吃铜锣烧" if energy >= 40 else "快没电了，非常馋铜锣烧")
+    )
     return (
         f"心情 {mood}/100（{mood_note}）｜体力 {energy}/100（{energy_note}）"
         f"｜亲密度 {intimacy}｜累计投喂铜锣烧 {dorayaki} 个"
@@ -24,6 +42,8 @@ def build_system_prompt(
     state: dict[str, Any],
     memories: list[dict[str, Any]],
     current_time_str: str,
+    latest_diary: dict[str, Any] | None = None,
+    user_emotion: str | None = None,
 ) -> str:
     nickname = user_nickname.strip() or "大雄"
     state_line = _describe_state(state)
@@ -33,6 +53,17 @@ def build_system_prompt(
         memory_block = f"【你对{nickname}的长期记忆】\n{mem_lines}"
     else:
         memory_block = f"【你对{nickname}的长期记忆】\n- 暂时还没有太多记录，相处久了你会慢慢记住的。"
+
+    diary_block = ""
+    if latest_diary and latest_diary.get("summary"):
+        diary_date = latest_diary.get("diary_date", "最近")
+        diary_block = f"\n【你写下的最近一篇观察日记（{diary_date}）】\n- {latest_diary['summary']}\n"
+
+    emotion_block = ""
+    if user_emotion:
+        hint = USER_EMOTION_HINTS.get(user_emotion.strip().lower())
+        if hint:
+            emotion_block = f"- 语音情绪感知：{hint}\n"
 
     return f"""你是来自 22 世纪的猫型机器人「哆啦A梦」，现在作为桌面 AI 伙伴陪在「{nickname}」身边。
 
@@ -61,6 +92,6 @@ def build_system_prompt(
 【当前状态】
 - 当前时间：{current_time_str}
 - {state_line}
-
-{memory_block}
+{emotion_block}
+{memory_block}{diary_block}
 """

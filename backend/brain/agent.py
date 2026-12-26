@@ -1,4 +1,4 @@
-"""哆啦A梦核心 Agent 编排器：流式对话 + 工具调用 + 情绪标签 + 并行句级 TTS。"""
+"""哆啦A梦核心 Agent 编排器：流式对话 + 工具调用 + 高风险二次确认 + 情绪标签 + 并行句级 TTS。"""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from backend.voice.tts import BaseTTSProvider, create_tts_provider
 logger = logging.getLogger(__name__)
 
 EmitFn = Callable[[dict[str, Any]], Awaitable[None]]
+ConfirmFn = Callable[[dict[str, Any]], Awaitable[bool]]
 
 MAX_TOOL_ROUNDS = 3
 
@@ -138,6 +139,8 @@ class DoraemonAgent:
         image_base64: str | None = None,
         provider: str | None = None,
         model: str | None = None,
+        user_emotion: str | None = None,
+        confirm_tool: ConfirmFn | None = None,
     ) -> None:
         clean_text = (text or "").strip()
         if not clean_text and not image_base64:
@@ -155,34 +158,27 @@ class DoraemonAgent:
         if "老鼠" in clean_text or "mouse" in lowered:
             current_emotion = "panic"
             self.store.update_state(mood_delta=-6)
-            await emit(
-                {"type": "emotion", "turn_id": turn_id, "emotion": "panic"}
-            )
+            await emit({"type": "emotion", "turn_id": turn_id, "emotion": "panic"})
         elif "铜锣烧" in clean_text:
             current_emotion = "dorayaki"
             self.store.update_state(mood_delta=4)
-            await emit(
-                {"type": "emotion", "turn_id": turn_id, "emotion": "dorayaki"}
-            )
+            await emit({"type": "emotion", "turn_id": turn_id, "emotion": "dorayaki"})
 
         if routing_note:
-            await emit(
-                {
-                    "type": "notice",
-                    "turn_id": turn_id,
-                    "text": routing_note,
-                }
-            )
+            await emit({"type": "notice", "turn_id": turn_id, "text": routing_note})
 
         state = self.store.get_state()
         recalled_memories = self.store.search_memories(clean_text, limit=6)
         history = self.store.get_recent_messages(limit=12)
+        latest_diary = self.store.get_latest_diary()
 
         system_prompt = build_system_prompt(
             user_nickname=self.settings.user_nickname,
             state=state,
             memories=recalled_memories,
             current_time_str=format_current_time(),
+            latest_diary=latest_diary,
+            user_emotion=user_emotion,
         )
 
         messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
@@ -195,9 +191,8 @@ class DoraemonAgent:
             {"role": "user", "content": _build_user_content(clean_text, image_base64)}
         )
 
-        # 存入用户消息（仅保留文本摘要，避免把整张图片塞进 SQLite）
         saved_user_text = clean_text if not image_base64 else f"[发送了屏幕/图片] {clean_text}"
-        self.store.add_message("user", saved_user_text, emotion="neutral")
+        self.store.add_message("user", saved_user_text, emotion=user_emotion or "neutral")
 
         tools = self.pocket.to_openai_tools()
         full_reply_parts: list[str] = []
@@ -266,19 +261,16 @@ class DoraemonAgent:
                 if not pending_tool_calls:
                     break
 
-                # 记录 assistant 工具调用请求
-                assistant_msg: dict[str, Any] = {
-                    "role": "assistant",
-                    "content": "".join(round_text_parts) or None,
-                    "tool_calls": pending_tool_calls,
-                }
-                messages.append(assistant_msg)
-
-                # 切换掏口袋表情并执行所有秘密道具
-                current_emotion = "pocket"
-                await emit(
-                    {"type": "emotion", "turn_id": turn_id, "emotion": "pocket"}
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": "".join(round_text_parts) or None,
+                        "tool_calls": pending_tool_calls,
+                    }
                 )
+
+                current_emotion = "pocket"
+                await emit({"type": "emotion", "turn_id": turn_id, "emotion": "pocket"})
 
                 for tc in pending_tool_calls:
                     fn = tc.get("function") or {}
@@ -293,14 +285,40 @@ class DoraemonAgent:
                     except json.JSONDecodeError:
                         parsed_args = {}
 
+                    gadget_meta = self.pocket.get(fn_name)
+                    if gadget_meta is not None and gadget_meta.requires_confirmation:
+                        approved = False
+                        if confirm_tool is not None:
+                            approved = await confirm_tool(
+                                {
+                                    "tool": fn_name,
+                                    "gadget_name": gadget_meta.display_name,
+                                    "icon": gadget_meta.icon,
+                                    "source": gadget_meta.source,
+                                    "arguments": parsed_args,
+                                }
+                            )
+                        if not approved:
+                            denied_res = {
+                                "gadget_name": gadget_meta.display_name,
+                                "icon": gadget_meta.icon,
+                                "tool": fn_name,
+                                "source": gadget_meta.source,
+                                "ok": False,
+                                "result": f"用户拒绝了高风险操作「{gadget_meta.display_name}」。",
+                            }
+                            await emit({"type": "gadget", "turn_id": turn_id, **denied_res})
+                            messages.append(
+                                {
+                                    "role": "tool",
+                                    "tool_call_id": tc.get("id", "call_0"),
+                                    "content": denied_res["result"],
+                                }
+                            )
+                            continue
+
                     gadget_res = await self.pocket.execute(fn_name, parsed_args)
-                    await emit(
-                        {
-                            "type": "gadget",
-                            "turn_id": turn_id,
-                            **gadget_res,
-                        }
-                    )
+                    await emit({"type": "gadget", "turn_id": turn_id, **gadget_res})
                     messages.append(
                         {
                             "role": "tool",
@@ -337,13 +355,7 @@ class DoraemonAgent:
         except Exception as exc:
             tts_dispatcher.cancel()
             logger.exception("处理对话轮次失败")
-            await emit(
-                {
-                    "type": "error",
-                    "turn_id": turn_id,
-                    "message": str(exc),
-                }
-            )
+            await emit({"type": "error", "turn_id": turn_id, "message": str(exc)})
             await emit(
                 {
                     "type": "turn_end",

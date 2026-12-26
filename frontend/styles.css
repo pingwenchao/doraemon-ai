@@ -817,6 +817,83 @@ html, body {
   color: #166534;
 }
 
+.hint-text {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.icon-btn.active {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.icon-btn.awake {
+  background: #fef9c3;
+  border-color: #eab308;
+  color: #854d0e;
+}
+
+.tool-btn.vad-active {
+  background: #e0f2fe;
+  border-color: var(--dora-blue);
+  color: var(--dora-blue-dark);
+}
+
+.confirm-card {
+  align-self: flex-start;
+  max-width: 88%;
+  background: #fff1f2;
+  border: 1.5px solid #fb7185;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #881337;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirm-card pre {
+  margin: 0;
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+  font-size: 11.5px;
+  overflow-x: auto;
+  color: #334155;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.source-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  margin-left: 4px;
+}
+.source-badge.mcp {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.source-badge.risk {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.diary-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
 /* 响应式 */
 @media (max-width: 1040px) {
   .stage-pane {

@@ -1,0 +1,50 @@
+{
+  "servers": {
+    "obsidian_notes": {
+      "enabled": false,
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Notes"],
+      "gadget_aliases": {
+        "read_file": {
+          "display_name": "记忆面包·读笔记",
+          "icon": "📖",
+          "requires_confirmation": false
+        },
+        "write_file": {
+          "display_name": "记忆面包·写笔记",
+          "icon": "✍️",
+          "requires_confirmation": true
+        }
+      }
+    },
+    "web_search": {
+      "enabled": false,
+      "transport": "http",
+      "url": "http://127.0.0.1:8088/mcp",
+      "headers": {},
+      "gadget_aliases": {
+        "search": {
+          "display_name": "百宝搜索器",
+          "icon": "🔎",
+          "requires_confirmation": false
+        }
+      }
+    },
+    "home_assistant": {
+      "enabled": false,
+      "transport": "http",
+      "url": "http://homeassistant.local:8123/api/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_LONG_LIVED_TOKEN"
+      },
+      "gadget_aliases": {
+        "turn_on": {
+          "display_name": "家居遥控器·开",
+          "icon": "💡",
+          "requires_confirmation": false
+        }
+      }
+    }
+  }
+}

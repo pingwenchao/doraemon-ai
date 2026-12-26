@@ -1,13 +1,14 @@
-"""基于 SQLite 的轻量级长期记忆、伴侣状态、对话历史与提醒存储。"""
+"""基于 SQLite 的轻量级长期记忆、每日观察日记、伴侣状态、对话历史与提醒存储。"""
 
 from __future__ import annotations
 
-import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
+
+from backend.memory.semantic import SemanticMemoryRanker
 
 
 def _now_iso() -> str:
@@ -18,33 +19,11 @@ def _clamp(val: int, low: int = 0, high: int = 100) -> int:
     return max(low, min(high, val))
 
 
-def _tokenize(text: str) -> set[str]:
-    """同时支持中英文的零依赖分词（英文单词 + 中文字符二元组/单字）。"""
-    lowered = text.lower()
-    tokens: set[str] = set()
-
-    # 英文和数字词
-    for word in re.findall(r"[a-z0-9_]+", lowered):
-        if len(word) >= 2:
-            tokens.add(word)
-
-    # 中文连续片段 -> 二元组 + 单字（短片段也能召回）
-    for seg in re.findall(r"[\u4e00-\u9fff]+", lowered):
-        if len(seg) == 1:
-            tokens.add(seg)
-        else:
-            for i in range(len(seg) - 1):
-                tokens.add(seg[i : i + 2])
-            if len(seg) <= 4:
-                for ch in seg:
-                    tokens.add(ch)
-    return tokens
-
-
 class MemoryStore:
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._ranker = SemanticMemoryRanker()
         self._init_schema()
 
     @contextmanager
@@ -101,6 +80,15 @@ class MemoryStore:
                     content TEXT NOT NULL,
                     trigger_at TEXT NOT NULL,
                     triggered INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS daily_diaries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    diary_date TEXT UNIQUE NOT NULL,
+                    summary TEXT NOT NULL,
+                    mood_avg INTEGER NOT NULL DEFAULT 80,
+                    message_count INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL
                 );
                 """
@@ -187,6 +175,16 @@ class MemoryStore:
             ).fetchall()
             return [dict(r) for r in reversed(rows)]
 
+    def get_messages_for_date(self, date_str: str) -> list[dict[str, Any]]:
+        prefix = f"{date_str.strip()}%"
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, role, content, emotion, created_at FROM messages "
+                "WHERE created_at LIKE ? ORDER BY id ASC",
+                (prefix,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
     def clear_messages(self) -> None:
         with self._connect() as conn:
             conn.execute("DELETE FROM messages")
@@ -211,7 +209,6 @@ class MemoryStore:
             for row in existing_rows:
                 ex_lower = row["content"].strip().lower()
                 if ex_lower == cleaned_lower or cleaned_lower in ex_lower:
-                    # 已有相同或更完整的记忆，更新时间与重要度
                     new_imp = max(row["importance"], imp)
                     conn.execute(
                         "UPDATE memories SET importance = ?, updated_at = ? WHERE id = ?",
@@ -223,7 +220,6 @@ class MemoryStore:
                     updated["deduplicated"] = True
                     return updated
                 if ex_lower in cleaned_lower:
-                    # 新记忆是旧记忆的扩展，原地更新
                     new_imp = max(row["importance"], imp)
                     conn.execute(
                         "UPDATE memories SET content = ?, category = ?, importance = ?, updated_at = ? "
@@ -270,47 +266,63 @@ class MemoryStore:
                 "SELECT id, category, content, importance, created_at, updated_at "
                 "FROM memories ORDER BY importance DESC, updated_at DESC"
             ).fetchall()
-
-        if not rows:
-            return []
-
-        q_clean = query.strip()
-        if not q_clean:
-            return [dict(r) for r in rows[:limit]]
-
-        q_lower = q_clean.lower()
-        q_tokens = _tokenize(q_clean)
-        scored: list[tuple[float, dict[str, Any]]] = []
-
-        for row in rows:
-            item = dict(row)
-            c_lower = item["content"].lower()
-            c_tokens = _tokenize(item["content"])
-            score = 0.0
-
-            if q_lower in c_lower:
-                score += 5.0
-            if q_tokens and c_tokens:
-                overlap = q_tokens & c_tokens
-                if overlap:
-                    score += (len(overlap) / max(len(q_tokens), 1)) * 4.0 + len(overlap) * 0.5
-
-            # 轻微偏好高重要度记忆作为兜底
-            if score > 0:
-                score += item["importance"] * 0.25
-                scored.append((score, item))
-
-        if not scored:
-            # 没直接命中时返回少量高重要度核心记忆（importance >= 4）
-            core = [dict(r) for r in rows if r["importance"] >= 4]
-            return core[: min(3, limit)]
-
-        scored.sort(key=lambda pair: (pair[0], pair[1]["importance"]), reverse=True)
-        return [item for _, item in scored[:limit]]
+        memories = [dict(r) for r in rows]
+        return self._ranker.rank(query=query, memories=memories, limit=limit)
 
     def delete_memory(self, memory_id: int) -> bool:
         with self._connect() as conn:
             cur = conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
+            return cur.rowcount > 0
+
+    # ---------- 每日观察日记 ----------
+
+    def save_diary(
+        self,
+        diary_date: str,
+        summary: str,
+        mood_avg: int = 80,
+        message_count: int = 0,
+    ) -> dict[str, Any]:
+        cleaned = summary.strip()
+        if not cleaned:
+            raise ValueError("日记内容不能为空")
+        now = _now_iso()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO daily_diaries (diary_date, summary, mood_avg, message_count, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(diary_date) DO UPDATE SET
+                    summary = excluded.summary,
+                    mood_avg = excluded.mood_avg,
+                    message_count = excluded.message_count,
+                    created_at = excluded.created_at
+                """,
+                (diary_date, cleaned, _clamp(int(mood_avg), 0, 100), int(message_count), now),
+            )
+            row = conn.execute(
+                "SELECT id, diary_date, summary, mood_avg, message_count, created_at "
+                "FROM daily_diaries WHERE diary_date = ?",
+                (diary_date,),
+            ).fetchone()
+            return dict(row)
+
+    def list_diaries(self, limit: int = 30) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, diary_date, summary, mood_avg, message_count, created_at "
+                "FROM daily_diaries ORDER BY diary_date DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_latest_diary(self) -> dict[str, Any] | None:
+        diaries = self.list_diaries(limit=1)
+        return diaries[0] if diaries else None
+
+    def delete_diary(self, diary_id: int) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM daily_diaries WHERE id = ?", (diary_id,))
             return cur.rowcount > 0
 
     # ---------- 定时铃铛提醒 ----------
