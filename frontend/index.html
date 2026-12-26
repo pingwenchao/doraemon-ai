@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>哆啦A梦 AI 伴侣 v0.1</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="bell-dot" aria-hidden="true"></span>
+        <h1>哆啦A梦 AI 伴侣</h1>
+        <span class="version-badge">v0.1</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="connStatus" class="status-pill offline">连接中…</span>
+        <span id="providerPill" class="provider-pill">DeepSeek</span>
+        <button id="toggleSidebarBtn" class="icon-btn" title="展开/收起侧边栏">🧰 控制台</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 主舞台：左/中 -->
+      <main class="stage-pane">
+        <!-- 哆啦A梦互动舞台 -->
+        <section class="avatar-stage" id="avatarStage" data-emotion="neutral">
+          <div class="emotion-badge" id="emotionBadge">😊 日常</div>
+
+          <div class="doraemon-wrap" id="doraemonWrap" title="点我一下或者喂个铜锣烧吧！">
+            <svg id="doraemonSvg" viewBox="0 0 320 340" width="248" height="264" role="img" aria-label="哆啦A梦">
+              <defs>
+                <radialGradient id="blueGrad" cx="35%" cy="28%" r="72%">
+                  <stop offset="0%" stop-color="#22B8FF" />
+                  <stop offset="65%" stop-color="#0096E6" />
+                  <stop offset="100%" stop-color="#0073B8" />
+                </radialGradient>
+                <radialGradient id="pocketGlow" cx="50%" cy="50%" r="55%">
+                  <stop offset="0%" stop-color="#FFF5A8" stop-opacity="0.95" />
+                  <stop offset="60%" stop-color="#FFD23F" stop-opacity="0.45" />
+                  <stop offset="100%" stop-color="#FFD23F" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="noseShine" cx="32%" cy="30%" r="65%">
+                  <stop offset="0%" stop-color="#FF7B85" />
+                  <stop offset="45%" stop-color="#E63946" />
+                  <stop offset="100%" stop-color="#B01D2A" />
+                </radialGradient>
+              </defs>
+
+              <!-- 柔和地面阴影 -->
+              <ellipse cx="160" cy="316" rx="78" ry="12" fill="rgba(0, 65, 110, 0.14)" />
+
+              <!-- 身体主体组 -->
+              <g class="dora-body">
+                <!-- 左手 -->
+                <g class="dora-arm-left">
+                  <path d="M 88 214 Q 54 226 48 250" stroke="#0096E6" stroke-width="26" stroke-linecap="round" fill="none" />
+                  <path d="M 88 214 Q 54 226 48 250" stroke="#0D3B66" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.15" />
+                  <circle cx="46" cy="252" r="16" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6" />
+                </g>
+                <!-- 右手 -->
+                <g class="dora-arm-right">
+                  <path d="M 232 214 Q 266 226 272 250" stroke="#0096E6" stroke-width="26" stroke-linecap="round" fill="none" />
+                  <circle cx="274" cy="252" r="16" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6" />
+                </g>
+
+                <!-- 腿和脚 -->
+                <ellipse cx="122" cy="306" rx="28" ry="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6" />
+                <ellipse cx="198" cy="306" rx="28" ry="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6" />
+
+                <!-- 蓝色圆身体 -->
+                <path d="M 90 198 C 76 232 76 286 96 300 L 146 300 Q 160 284 174 300 L 224 300 C 244 286 244 232 230 198 Z"
+                      fill="url(#blueGrad)" stroke="#1E293B" stroke-width="2.8" stroke-linejoin="round" />
+
+                <!-- 白色圆肚皮 -->
+                <ellipse cx="160" cy="242" rx="56" ry="50" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.4" />
+
+                <!-- 四次元口袋发光 -->
+                <circle class="pocket-glow" cx="160" cy="250" r="50" fill="url(#pocketGlow)" />
+
+                <!-- 四次元口袋 -->
+                <path class="dora-pocket" d="M 118 242 H 202 C 202 272 184 286 160 286 C 136 286 118 272 118 242 Z"
+                      fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" stroke-linejoin="round" />
+
+                <!-- 铜锣烧道具（dorayaki 表情显示） -->
+                <g class="dorayaki-prop" transform="translate(226, 224)">
+                  <ellipse cx="22" cy="18" rx="22" ry="11" fill="#C97B2E" stroke="#5A300F" stroke-width="2" />
+                  <ellipse cx="22" cy="13" rx="20" ry="7" fill="#5A2820" />
+                  <ellipse cx="22" cy="9" rx="22" ry="10" fill="#E39C48" stroke="#5A300F" stroke-width="2" />
+                  <ellipse cx="15" cy="5" rx="6" ry="2.2" fill="#F8C882" opacity="0.8" />
+                </g>
+              </g>
+
+              <!-- 头部组 -->
+              <g class="dora-head">
+                <!-- 蓝头 -->
+                <ellipse cx="160" cy="116" rx="92" ry="86" fill="url(#blueGrad)" stroke="#1E293B" stroke-width="2.8" />
+                <!-- 白脸 -->
+                <ellipse cx="160" cy="130" rx="76" ry="67" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+
+                <!-- 腮红（shy / happy / dorayaki） -->
+                <ellipse class="blush" cx="102" cy="136" rx="13" ry="7" fill="#FF8FA3" />
+                <ellipse class="blush" cx="218" cy="136" rx="13" ry="7" fill="#FF8FA3" />
+
+                <!-- 眼睛（常规） -->
+                <g class="eyes-normal">
+                  <g class="eye-left">
+                    <ellipse cx="141" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                    <g class="pupil" id="pupilLeft">
+                      <ellipse cx="146" cy="82" rx="6.5" ry="8.5" fill="#1E293B" />
+                      <circle cx="148" cy="78.5" r="2.4" fill="#FFFFFF" />
+                    </g>
+                    <ellipse class="eyelid" cx="141" cy="79" rx="19.5" ry="23.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.4" />
+                  </g>
+                  <g class="eye-right">
+                    <ellipse cx="179" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                    <g class="pupil" id="pupilRight">
+                      <ellipse cx="174" cy="82" rx="6.5" ry="8.5" fill="#1E293B" />
+                      <circle cx="176" cy="78.5" r="2.4" fill="#FFFFFF" />
+                    </g>
+                    <ellipse class="eyelid" cx="179" cy="79" rx="19.5" ry="23.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.4" />
+                  </g>
+                </g>
+
+                <!-- 笑眼（happy / proud / shy） -->
+                <g class="eyes-happy">
+                  <path d="M 125 84 Q 141 64 156 84" stroke="#1E293B" stroke-width="4" stroke-linecap="round" fill="none" />
+                  <path d="M 164 84 Q 179 64 195 84" stroke="#1E293B" stroke-width="4" stroke-linecap="round" fill="none" />
+                </g>
+
+                <!-- 星星眼（dorayaki） -->
+                <g class="eyes-star">
+                  <ellipse cx="141" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                  <ellipse cx="179" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                  <text x="141" y="88" text-anchor="middle" font-size="24" fill="#FFB703">★</text>
+                  <text x="179" y="88" text-anchor="middle" font-size="24" fill="#FFB703">★</text>
+                </g>
+
+                <!-- 惊慌眼（panic） -->
+                <g class="eyes-panic">
+                  <ellipse cx="141" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                  <ellipse cx="179" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                  <circle cx="141" cy="79" r="3" fill="#1E293B" />
+                  <circle cx="179" cy="79" r="3" fill="#1E293B" />
+                  <!-- 汗滴 -->
+                  <path d="M 225 60 Q 237 78 228 84 Q 217 84 225 60 Z" fill="#67D4FF" stroke="#0073B8" stroke-width="1.8" />
+                </g>
+
+                <!-- 无奈眼（sigh） -->
+                <g class="eyes-sigh">
+                  <ellipse cx="141" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                  <ellipse cx="179" cy="79" rx="19" ry="23" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />
+                  <line x1="126" y1="82" x2="155" y2="82" stroke="#1E293B" stroke-width="4" stroke-linecap="round" />
+                  <line x1="165" y1="82" x2="194" y2="82" stroke="#1E293B" stroke-width="4" stroke-linecap="round" />
+                </g>
+
+                <!-- 思考气泡 -->
+                <g class="thinking-bubble">
+                  <circle cx="242" cy="56" r="5" fill="#FFFFFF" stroke="#0096E6" stroke-width="2" />
+                  <circle cx="255" cy="40" r="8" fill="#FFFFFF" stroke="#0096E6" stroke-width="2" />
+                  <circle cx="272" cy="24" r="12" fill="#FFFFFF" stroke="#0096E6" stroke-width="2" />
+                  <text x="272" y="29" text-anchor="middle" font-size="13" fill="#0073B8" font-weight="700">?</text>
+                </g>
+
+                <!-- 红鼻子 -->
+                <circle cx="160" cy="105" r="12" fill="url(#noseShine)" stroke="#1E293B" stroke-width="2.3" />
+                <circle cx="156" cy="101" r="3.4" fill="#FFFFFF" opacity="0.9" />
+
+                <!-- 鼻下中线 -->
+                <line x1="160" y1="117" x2="160" y2="150" stroke="#1E293B" stroke-width="2.5" />
+
+                <!-- 六根胡须 -->
+                <g stroke="#1E293B" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="124" y1="114" x2="72" y2="103" />
+                  <line x1="122" y1="126" x2="68" y2="126" />
+                  <line x1="124" y1="138" x2="73" y2="149" />
+                  <line x1="196" y1="114" x2="248" y2="103" />
+                  <line x1="198" y1="126" x2="252" y2="126" />
+                  <line x1="196" y1="138" x2="247" y2="149" />
+                </g>
+
+                <!-- 静态微笑嘴 -->
+                <path id="mouthSmile" class="mouth-smile" d="M 104 148 Q 160 192 216 148"
+                      fill="none" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" />
+
+                <!-- 张口说话嘴（由 AnalyserNode 振幅驱动缩放） -->
+                <g id="mouthOpenGroup" class="mouth-open-group">
+                  <path d="M 118 148 Q 160 156 202 148 Q 196 188 160 188 Q 124 188 118 148 Z"
+                        fill="#D62839" stroke="#1E293B" stroke-width="2.4" />
+                  <ellipse cx="160" cy="179" rx="22" ry="9" fill="#FF8FA3" />
+                </g>
+
+                <!-- 红色项圈 -->
+                <path d="M 96 191 Q 160 206 224 191" stroke="#E63946" stroke-width="11" stroke-linecap="round" fill="none" />
+                <path d="M 96 191 Q 160 206 224 191" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.25" />
+
+                <!-- 金色铃铛 -->
+                <g class="dora-bell">
+                  <circle cx="160" cy="204" r="14" fill="#FFD23F" stroke="#1E293B" stroke-width="2.4" />
+                  <rect x="147" y="198" width="26" height="4.5" rx="2" fill="#E6B21E" stroke="#1E293B" stroke-width="1.6" />
+                  <circle cx="160" cy="208" r="3" fill="#5A300F" />
+                  <line x1="160" y1="211" x2="160" y2="217" stroke="#5A300F" stroke-width="2.2" />
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <div class="mini-bars">
+            <div class="mini-stat" title="心情值">
+              <span>心情</span>
+              <div class="bar"><div id="miniMoodBar" style="width:80%"></div></div>
+            </div>
+            <div class="mini-stat" title="体力值">
+              <span>体力</span>
+              <div class="bar energy"><div id="miniEnergyBar" style="width:85%"></div></div>
+            </div>
+            <div class="mini-stat" title="铜锣烧">
+              <span>🥯 <strong id="miniDorayaki">0</strong></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 对话消息流 -->
+        <section class="chat-panel">
+          <div class="chat-messages" id="chatMessages">
+            <div class="empty-hint" id="emptyHint">
+              你好呀！我是来自 22 世纪的哆啦A梦。随便聊聊、点击「透视眼镜」让我看屏幕，或者试试说「定一个1分钟后的提醒」吧！
+            </div>
+          </div>
+
+          <!-- 待发送截图预览 -->
+          <div id="imagePreviewBar" class="image-preview-bar hidden">
+            <img id="imagePreviewImg" src="" alt="屏幕预览" />
+            <span>已挂载透视眼镜截图</span>
+            <button id="clearImageBtn" class="mini-btn danger" type="button">移除</button>
+          </div>
+
+          <!-- 底部输入工具栏 -->
+          <div class="composer">
+            <div class="composer-tools">
+              <button id="voiceBtn" class="tool-btn" type="button" title="浏览器语音输入 (zh-CN)">🎙️ 说话</button>
+              <button id="screenBtn" class="tool-btn" type="button" title="透视眼镜：截取屏幕让哆啦A梦看">👓 透视眼镜</button>
+              <button id="uploadImgBtn" class="tool-btn" type="button" title="上传图片给哆啦A梦看">🖼️ 图片</button>
+              <input id="imageFileInput" type="file" accept="image/*" hidden />
+              <button id="dorayakiBtn" class="tool-btn dorayaki-btn" type="button" title="投喂铜锣烧恢复体力">🥯 喂铜锣烧</button>
+              <button id="stopBtn" class="tool-btn stop-btn hidden" type="button" title="打断当前回复和语音">⏹️ 打断</button>
+            </div>
+            <form id="chatForm" class="composer-row">
+              <input
+                id="chatInput"
+                type="text"
+                placeholder="和哆啦A梦说点什么吧…（试试说：帮我定个提醒 / 老鼠 / 铜锣烧）"
+                autocomplete="off"
+              />
+              <button id="sendBtn" class="send-btn" type="submit">发送</button>
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <!-- 右侧可折叠控制台 -->
+      <aside class="sidebar" id="sidebar">
+        <div class="tabs">
+          <button class="tab active" data-tab="memory">状态与记忆</button>
+          <button class="tab" data-tab="pocket">四次元口袋</button>
+          <button class="tab" data-tab="settings">大脑与声音</button>
+        </div>
+
+        <!-- Tab 1: 状态与记忆 -->
+        <div class="tab-panel active" id="tab-memory">
+          <div class="card">
+            <h3>伴侣状态</h3>
+            <div class="stat-row">
+              <span>心情值</span>
+              <strong id="statMoodText">80/100</strong>
+            </div>
+            <div class="bar large"><div id="statMoodBar" style="width:80%"></div></div>
+            <div class="stat-row">
+              <span>体力值</span>
+              <strong id="statEnergyText">85/100</strong>
+            </div>
+            <div class="bar large energy"><div id="statEnergyBar" style="width:85%"></div></div>
+            <div class="stat-row">
+              <span>亲密度</span>
+              <strong id="statIntimacyText">10</strong>
+            </div>
+            <div class="stat-row">
+              <span>累计投喂铜锣烧</span>
+              <strong id="statDorayakiText">0 个</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>定时铃铛提醒</h3>
+              <button id="refreshSideBtn" class="mini-btn" type="button">刷新</button>
+            </div>
+            <ul id="reminderList" class="item-list"></ul>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>长期记忆（记忆面包）</h3>
+              <button id="clearHistoryBtn" class="mini-btn danger" type="button">清空对话</button>
+            </div>
+            <form id="addMemoryForm" class="inline-form">
+              <input id="newMemoryInput" type="text" placeholder="手动添加一条记忆…" />
+              <button class="mini-btn primary" type="submit">记住</button>
+            </form>
+            <ul id="memoryList" class="item-list"></ul>
+          </div>
+        </div>
+
+        <!-- Tab 2: 四次元口袋 -->
+        <div class="tab-panel" id="tab-pocket">
+          <div class="card">
+            <h3>已装载秘密道具</h3>
+            <div id="gadgetCatalog" class="gadget-catalog"></div>
+          </div>
+          <div class="card">
+            <h3>道具使用记录</h3>
+            <ul id="gadgetLog" class="item-list">
+              <li class="muted-item">还没有掏出过道具呢。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Tab 3: 大脑与声音设置 -->
+        <div class="tab-panel" id="tab-settings">
+          <form id="settingsForm" class="card settings-form">
+            <h3>大脑与声音设置</h3>
+
+            <label>
+              <span>称呼（你的名字）</span>
+              <input id="cfgNickname" type="text" placeholder="大雄" />
+            </label>
+
+            <label>
+              <span>默认大模型</span>
+              <select id="cfgProvider">
+                <option value="deepseek">DeepSeek</option>
+                <option value="gemini">Gemini (支持视觉看图)</option>
+                <option value="ollama">Ollama (本地 4060)</option>
+                <option value="custom">自定义 OpenAI 兼容</option>
+              </select>
+            </label>
+
+            <fieldset>
+              <legend>DeepSeek <span id="badgeDeepseek" class="cfg-badge">未配置</span></legend>
+              <label>
+                <span>API Key（留空表示不修改）</span>
+                <input id="cfgDeepseekKey" type="password" placeholder="sk-..." autocomplete="off" />
+              </label>
+              <label>
+                <span>模型名称</span>
+                <input id="cfgDeepseekModel" type="text" placeholder="deepseek-chat" />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Gemini <span id="badgeGemini" class="cfg-badge">未配置</span></legend>
+              <label>
+                <span>API Key（留空表示不修改）</span>
+                <input id="cfgGeminiKey" type="password" placeholder="AIza..." autocomplete="off" />
+              </label>
+              <label>
+                <span>模型名称</span>
+                <input id="cfgGeminiModel" type="text" placeholder="gemini-2.5-flash" />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Ollama 本地 <span id="badgeOllama" class="cfg-badge ok">就绪</span></legend>
+              <label>
+                <span>Base URL</span>
+                <input id="cfgOllamaUrl" type="text" placeholder="http://localhost:11434/v1" />
+              </label>
+              <label>
+                <span>本地模型名称</span>
+                <input id="cfgOllamaModel" type="text" placeholder="qwen2.5:7b" />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>自定义 OpenAI <span id="badgeCustom" class="cfg-badge">未配置</span></legend>
+              <label>
+                <span>Base URL</span>
+                <input id="cfgCustomUrl" type="text" placeholder="https://.../v1" />
+              </label>
+              <label>
+                <span>API Key</span>
+                <input id="cfgCustomKey" type="password" placeholder="sk-..." autocomplete="off" />
+              </label>
+              <label>
+                <span>模型名称</span>
+                <input id="cfgCustomModel" type="text" placeholder="gpt-4o-mini" />
+              </label>
+              <label class="checkbox-label">
+                <input id="cfgCustomVision" type="checkbox" />
+                <span>此模型支持图片视觉输入</span>
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>声音合成 (TTS)</legend>
+              <label>
+                <span>TTS 引擎</span>
+                <select id="cfgTtsProvider">
+                  <option value="edge">Edge-TTS（免费免显卡）</option>
+                  <option value="cosyvoice">CosyVoice（本地 HTTP）</option>
+                  <option value="gptsovits">GPT-SoVITS（本地 HTTP）</option>
+                  <option value="none">静音（仅文字）</option>
+                </select>
+              </label>
+              <label>
+                <span>Edge-TTS 音色</span>
+                <input id="cfgEdgeVoice" type="text" placeholder="zh-CN-XiaoyiNeural" />
+              </label>
+              <label>
+                <span>语速 / 音调</span>
+                <div class="dual-inputs">
+                  <input id="cfgEdgeRate" type="text" placeholder="+5%" />
+                  <input id="cfgEdgePitch" type="text" placeholder="+8Hz" />
+                </div>
+              </label>
+              <label>
+                <span>CosyVoice 地址</span>
+                <input id="cfgCosyvoiceUrl" type="text" placeholder="http://127.0.0.1:9880" />
+              </label>
+              <label>
+                <span>GPT-SoVITS 地址</span>
+                <input id="cfgGptsovitsUrl" type="text" placeholder="http://127.0.0.1:9880" />
+              </label>
+            </fieldset>
+
+            <button class="send-btn full" type="submit">💾 保存并写入 .env</button>
+            <p id="settingsFeedback" class="feedback-text"></p>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

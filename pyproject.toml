@@ -1,0 +1,11 @@
+[project]
+name = "doraemon-ai"
+version = "0.1.0"
+description = "从零自研的软件版 AI 哆啦A梦桌宠伴侣 (Milestone 1)"
+requires-python = ">=3.11,<3.14"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
