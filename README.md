@@ -1,8 +1,9 @@
 # 哆啦A梦 AI 伴侣 (doraemon-ai)
 
+[![CI](https://github.com/pingwenchao/doraemon-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/pingwenchao/doraemon-ai/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/pingwenchao/doraemon-ai?color=0096E6)](https://github.com/pingwenchao/doraemon-ai/releases)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v1.0%20(All%20Milestones)-0096E6)
 ![License](https://img.shields.io/badge/License-MIT-FFD23F)
 
 从零自研的专属 **AI 哆啦A梦伴侣**——有性格、有记忆、会看屏幕、能掏出「四次元口袋」里的秘密道具帮你解决日常问题。
@@ -127,7 +128,9 @@ doraemon-ai/
 ├── hardware/                # 树莓派 Python 客户端、ESP32-S3 固件与 BOM (#7)
 ├── scripts/                 # RTX 4060 可选本地语音依赖安装脚本
 ├── tests/                   # 单元与集成测试套件
-├── .github/ISSUE_TEMPLATE/  # Bug 与新秘密道具建议模板
+├── .github/
+│   ├── ISSUE_TEMPLATE/      # Bug 与新秘密道具建议模板
+│   └── workflows/ci.yml     # GitHub Actions CI（pytest + 冒烟 + JS/JSON 检查）
 ├── .env.example             # 环境变量配置模板
 ├── mcp_servers.example.json # 外部 MCP Server 配置模板
 ├── pyproject.toml           # 项目元数据与 pytest 配置
