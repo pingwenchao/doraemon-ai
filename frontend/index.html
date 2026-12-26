@@ -18,6 +18,8 @@
       <div class="topbar-actions">
         <span id="connStatus" class="status-pill offline">连接中…</span>
         <span id="providerPill" class="provider-pill">DeepSeek</span>
+        <span id="devicePill" class="provider-pill" title="已连接的实体硬件设备数量">🤖 0</span>
+        <button id="petModeBtn" class="icon-btn" title="切换桌宠透明悬浮预览模式">🪟 桌宠</button>
         <button id="wakeToggleBtn" class="icon-btn" title="开启/关闭唤醒词监听（例如：哆啦A梦）">👂 唤醒词: 关</button>
         <button id="toggleSidebarBtn" class="icon-btn" title="展开/收起侧边栏">🧰 控制台</button>
       </div>
@@ -29,6 +31,13 @@
         <!-- 哆啦A梦互动舞台 -->
         <section class="avatar-stage" id="avatarStage" data-emotion="neutral">
           <div class="emotion-badge" id="emotionBadge">😊 日常</div>
+          <div class="avatar-mode-switch" id="avatarModeSwitch" title="切换形象引擎 (SVG / 3D / Live2D)">
+            <button type="button" data-mode="svg" class="mode-chip active">SVG</button>
+            <button type="button" data-mode="3d" class="mode-chip">3D</button>
+            <button type="button" data-mode="live2d" class="mode-chip">Live2D</button>
+          </div>
+          <div class="avatar-status-tip" id="avatarStatusTip"></div>
+          <div class="pet-bubble hidden" id="petBubble">你好呀！点我聊两句吧～</div>
 
           <div class="doraemon-wrap" id="doraemonWrap" title="点我一下或者喂个铜锣烧吧！">
             <svg id="doraemonSvg" viewBox="0 0 320 340" width="248" height="264" role="img" aria-label="哆啦A梦">
@@ -515,6 +524,26 @@
               </label>
             </fieldset>
 
+            <fieldset>
+              <legend>形象引擎 & 硬件多端鉴权</legend>
+              <label>
+                <span>默认形象渲染器</span>
+                <select id="cfgAvatarMode">
+                  <option value="svg">SVG 动态形象（零依赖）</option>
+                  <option value="3d">3D 形象（Three.js / 离线球体着色）</option>
+                  <option value="live2d">Live2D（自定义 model3.json）</option>
+                </select>
+              </label>
+              <label>
+                <span>自定义模型 URL（GLB / VRM / model3.json）</span>
+                <input id="cfgAvatarModelUrl" type="text" placeholder="https://.../model.glb 或留空使用内置形象" />
+              </label>
+              <label>
+                <span>硬件设备鉴权 Token <span id="badgeDeviceAuth" class="cfg-badge">未启用</span></span>
+                <input id="cfgDeviceToken" type="password" placeholder="留空表示本地免鉴权" autocomplete="off" />
+              </label>
+            </fieldset>
+
             <button class="send-btn full" type="submit">💾 保存并写入 .env</button>
             <p id="settingsFeedback" class="feedback-text"></p>
           </form>
@@ -523,6 +552,7 @@
     </div>
   </div>
 
+  <script src="/static/avatar.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

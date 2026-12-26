@@ -1,0 +1,32 @@
+{
+  "name": "doraemon-ai-desktop",
+  "version": "1.0.0",
+  "description": "哆啦A梦 AI 伴侣 - 透明无边框桌面悬浮窗桌宠客户端 (Electron)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.pingwenchao.doraemon-ai",
+    "productName": "DoraemonAI",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
+  }
+}

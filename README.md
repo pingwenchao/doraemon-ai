@@ -2,7 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v0.2%20(Milestone%202)-0096E6)
+![Version](https://img.shields.io/badge/Version-v1.0%20(All%20Milestones)-0096E6)
 ![License](https://img.shields.io/badge/License-MIT-FFD23F)
 
 从零自研的专属 **AI 哆啦A梦伴侣**——有性格、有记忆、会看屏幕、能掏出「四次元口袋」里的秘密道具帮你解决日常问题。
@@ -111,19 +111,29 @@ doraemon-ai/
 │   ├── pocket/
 │   │   ├── registry.py      # 四次元口袋工具注册表
 │   │   └── gadgets.py       # 内置 5 件秘密道具实现
-│   └── voice/
-│       ├── tts.py           # Edge-TTS / CosyVoice / GPT-SoVITS / 静音适配器
-│       └── asr.py           # ASR 接口与本地 SenseVoice 预留桩
+│   ├── voice/
+│   │   ├── tts.py           # Edge-TTS / CosyVoice / GPT-SoVITS / 静音适配器
+│   │   ├── asr.py           # 本地 SenseVoice (FunASR) 解析与推理适配器
+│   │   ├── vad.py           # EnergyVAD / Silero VAD 端点检测
+│   │   └── wake.py          # 唤醒词短语匹配 / openWakeWord 接口
+│   └── hardware/
+│       └── protocol.py      # 情绪->舵机/LED/表情映射与在线设备注册表
 ├── frontend/
-│   ├── index.html           # 主界面与 SVG 哆啦A梦角色
-│   ├── styles.css           # 蓝色主题、表情动画与响应式布局
+│   ├── index.html           # 主界面、SVG 哆啦A梦与桌宠模式
+│   ├── styles.css           # 蓝色主题、表情动画与透明桌宠样式
+│   ├── avatar.js            # AvatarAdapter 引擎 (SVG / 3D / Live2D)
 │   └── app.js               # WebSocket 客户端、口型同步、音效与控制台交互
+├── desktop/                 # Electron 透明无边框桌面悬浮窗客户端 (#5)
+├── hardware/                # 树莓派 Python 客户端、ESP32-S3 固件与 BOM (#7)
+├── scripts/                 # RTX 4060 可选本地语音依赖安装脚本
 ├── tests/                   # 单元与集成测试套件
 ├── .github/ISSUE_TEMPLATE/  # Bug 与新秘密道具建议模板
 ├── .env.example             # 环境变量配置模板
+├── mcp_servers.example.json # 外部 MCP Server 配置模板
 ├── pyproject.toml           # 项目元数据与 pytest 配置
 ├── requirements.txt         # Python 依赖清单
-├── start.ps1                # Windows 一键启动脚本
+├── start.ps1                # Windows 网页版一键启动脚本
+├── start-desktop.ps1        # Windows 桌面悬浮窗启动脚本
 ├── LICENSE                  # MIT 开源协议
 └── README.md
 ```
@@ -193,9 +203,9 @@ Copy-Item .env.example .env
 | **Milestone 2** | 引入自定义离线语音唤醒词（openWakeWord：哆啦A梦） | ✅ 已完成 (v0.2) | [#8](https://github.com/pingwenchao/doraemon-ai/issues/8) |
 | **Milestone 2** | 四次元口袋接入标准 MCP (Model Context Protocol) 生态 | ✅ 已完成 (v0.2) | [#3](https://github.com/pingwenchao/doraemon-ai/issues/3) |
 | **Milestone 2** | 长期记忆升级：语义向量检索 / Mem0 与每日「观察日记」主动关怀 | ✅ 已完成 (v0.2) | [#4](https://github.com/pingwenchao/doraemon-ai/issues/4) |
-| **Milestone 3** | 使用 Tauri / Electron 打包透明无边框桌面悬浮窗桌宠 | ⏳ 规划中 | [#5](https://github.com/pingwenchao/doraemon-ai/issues/5) |
-| **Milestone 3** | 形象引擎升级：支持 3D (Three.js/VRM/GLB) 与 Live2D 模型切换 | ⏳ 规划中 | [#6](https://github.com/pingwenchao/doraemon-ai/issues/6) |
-| **Milestone 4** | 树莓派 / ESP32 实体机器猫硬件客户端对接方案 | ⏳ 规划中 | [#7](https://github.com/pingwenchao/doraemon-ai/issues/7) |
+| **Milestone 3** | 使用 Tauri / Electron 打包透明无边框桌面悬浮窗桌宠 | ✅ 已完成 (v1.0) | [#5](https://github.com/pingwenchao/doraemon-ai/issues/5) |
+| **Milestone 3** | 形象引擎升级：支持 3D (Three.js/VRM/GLB) 与 Live2D 模型切换 | ✅ 已完成 (v1.0) | [#6](https://github.com/pingwenchao/doraemon-ai/issues/6) |
+| **Milestone 4** | 树莓派 / ESP32 实体机器猫硬件客户端对接方案 | ✅ 已完成 (v1.0) | [#7](https://github.com/pingwenchao/doraemon-ai/issues/7) |
 
 ---
 
@@ -212,6 +222,9 @@ Copy-Item .env.example .env
 - **本地 ASR / 唤醒词可选依赖安装**：运行 `.\scripts\install_gpu_voice.ps1`（将下载 PyTorch CUDA、FunASR `SenseVoiceSmall` 与 `openWakeWord`，约 3~5 GB）；未安装时默认自动使用浏览器原生语音识别与零依赖能量 VAD。
 - **四次元口袋 MCP 扩展**：复制 [mcp_servers.example.json](mcp_servers.example.json) 为 `mcp_servers.json`，将所需服务 `enabled` 设为 `true`，点击右侧「四次元口袋」→「重新加载 MCP」即可自动挂载工具（含高风险操作弹窗二次确认保护）。
 - **观察日记与主动关怀**：可在「状态与记忆」面板使用语义搜索回忆记忆、点击「生成今日日记」；在「大脑与声音」配置免打扰时段（默认 `23:30`~`08:00`）与冷却时间。
+- **桌面透明悬浮窗（Electron）**：在 `desktop/` 目录运行 `npm install` 后执行根目录 `.\start-desktop.ps1`，即可启动右下角透明置顶、点击穿透、带系统托盘和 `Ctrl+Shift+D` 快捷键的桌面哆啦A梦，详情见 [desktop/README.md](desktop/README.md)。
+- **形象引擎切换（SVG / 3D / Live2D）**：舞台右上角一键切换；`3D` 模式支持 Three.js 实时球体哆啦A梦、外部 `.glb`/`.vrm` 模型 URL，并在离线环境自动使用零依赖 2.5D 球体着色 Canvas 渲染；`Live2D` 模式预留 `model3.json` 入口并平滑回退 SVG。
+- **实体机器猫对接（树莓派 / ESP32-S3）**：统一通过 `/ws/device` 接入并共享同一份记忆与提醒（支持可选 `DEVICE_AUTH_TOKEN` 鉴权）；可在 PC 先跑 `python hardware/raspberry_pi/client.py --simulate` 体验舵机/LED 动作帧，完整 BOM 与接线见 [hardware/README.md](hardware/README.md)。
 
 ---
 
@@ -221,7 +234,7 @@ Copy-Item .env.example .env
 ```powershell
 .\.venv\Scripts\pytest.exe -v
 ```
-当前测试覆盖：跨分片情绪标签解析与切句、SenseVoice 富文本情绪解析、EnergyVAD/Silero 端点检测、唤醒词短语匹配、CosyVoice/GPT-SoVITS 流式适配与健康检查、MCP `stdio` 子进程端到端注册与高风险工具二次确认流、语义同义词记忆召回、观察日记与免打扰时段逻辑、REST 接口以及 WebSocket 流式工具调用全链路（**24/24 通过**）。
+当前测试覆盖：跨分片情绪标签解析与切句、SenseVoice 富文本情绪解析、EnergyVAD/Silero 端点检测、唤醒词短语匹配、CosyVoice/GPT-SoVITS 流式适配与健康检查、MCP `stdio` 子进程端到端注册与高风险工具二次确认流、语义同义词记忆召回、观察日记与免打扰时段逻辑、跨端硬件协议鉴权/舵机映射/树莓派模拟客户端、REST 接口以及 WebSocket 流式工具调用全链路（**29/29 通过**）。
 
 ### WebSocket `/ws/chat` 事件协议简表
 

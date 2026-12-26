@@ -1,0 +1,4 @@
+websockets>=13.0
+# 在树莓派实体机器上启用真实 PWM 舵机与 LED 控制时取消下方注释：
+# gpiozero>=2.0.1
+# rpi-lgpio>=0.6

@@ -26,6 +26,7 @@ from backend.config import (
     load_settings,
     update_runtime_config,
 )
+from backend.hardware.protocol import DeviceRegistry, emotion_to_hardware_action
 from backend.memory.extractor import MemoryExtractor
 from backend.memory.store import MemoryStore
 from backend.pocket.gadgets import create_default_pocket
@@ -105,8 +106,26 @@ class ConfigUpdateRequest(BaseModel):
     proactive_cooldown_minutes: int | None = None
     dnd_start: str | None = None
     dnd_end: str | None = None
+    avatar_mode: str | None = None
+    avatar_model_url: str | None = None
+    device_auth_token: str | None = None
     user_nickname: str | None = None
     persist_env: bool = True
+
+
+def _is_token_authorized(
+    settings: Settings, query_token: str | None, auth_header: str | None
+) -> bool:
+    expected = settings.device_auth_token.strip()
+    if not expected:
+        return True
+    if query_token and query_token.strip() == expected:
+        return True
+    if auth_header:
+        parts = auth_header.strip().split(" ", 1)
+        if len(parts) == 2 and parts[0].lower() == "bearer" and parts[1].strip() == expected:
+            return True
+    return False
 
 
 class AppState:
@@ -121,6 +140,7 @@ class AppState:
         proactive: ProactiveCareManager,
         asr_provider: BaseASRProvider,
         wake_engine: WakeWordEngine,
+        device_registry: DeviceRegistry,
     ) -> None:
         self.settings = settings
         self.store = store
@@ -131,6 +151,7 @@ class AppState:
         self.proactive = proactive
         self.asr_provider = asr_provider
         self.wake_engine = wake_engine
+        self.device_registry = device_registry
         self.clients: set[WebSocket] = set()
         self.client_locks: dict[WebSocket, asyncio.Lock] = {}
 
@@ -181,6 +202,7 @@ def create_app(
     proactive = ProactiveCareManager(cfg, store, llm)
     asr: BaseASRProvider = create_asr_provider(cfg)
     wake_engine = WakeWordEngine(cfg)
+    device_registry = DeviceRegistry()
 
     runtime = AppState(
         settings=cfg,
@@ -192,6 +214,7 @@ def create_app(
         proactive=proactive,
         asr_provider=asr,
         wake_engine=wake_engine,
+        device_registry=device_registry,
     )
 
     async def scheduler_loop() -> None:
@@ -214,6 +237,7 @@ def create_app(
                         "text": text,
                         "reminder": rem,
                         "mime": mime,
+                        "hardware_action": emotion_to_hardware_action("pocket", "reminder"),
                     }
                     if audio_bytes:
                         payload["audio_base64"] = base64.b64encode(audio_bytes).decode("ascii")
@@ -235,6 +259,9 @@ def create_app(
                             "emotion": care["emotion"],
                             "text": care["text"],
                             "mime": mime,
+                            "hardware_action": emotion_to_hardware_action(
+                                care["emotion"], care["kind"]
+                            ),
                         }
                         if audio_bytes:
                             payload["audio_base64"] = base64.b64encode(audio_bytes).decode("ascii")
@@ -265,10 +292,27 @@ def create_app(
                     pass
             await runtime.mcp_manager.close_all()
 
-    app = FastAPI(title="哆啦A梦 AI 伴侣", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="哆啦A梦 AI 伴侣", version="1.0.0", lifespan=lifespan)
     app.state.runtime = runtime
 
     # ---------- REST API ----------
+
+    @app.get("/api/health")
+    async def api_health() -> dict[str, Any]:
+        return {
+            "ok": True,
+            "version": "1.0.0",
+            "devices_online": runtime.device_registry.online_count(),
+            "clients_online": len(runtime.clients),
+        }
+
+    @app.get("/api/devices")
+    async def api_devices() -> dict[str, Any]:
+        return {
+            "devices": runtime.device_registry.list_devices(),
+            "online_count": runtime.device_registry.online_count(),
+            "auth_enabled": bool(runtime.settings.device_auth_token.strip()),
+        }
 
     @app.get("/api/status")
     async def api_status() -> dict[str, Any]:
@@ -282,6 +326,7 @@ def create_app(
             "diary_count": len(runtime.store.list_diaries(limit=60)),
             "sensevoice_available": runtime.asr_provider.is_available(),
             "wake_status": runtime.wake_engine.status(),
+            "devices_online": runtime.device_registry.online_count(),
         }
 
     @app.post("/api/config")
@@ -451,6 +496,11 @@ def create_app(
 
     @app.websocket("/ws/chat")
     async def ws_chat(ws: WebSocket) -> None:
+        token = ws.query_params.get("token")
+        auth_header = ws.headers.get("authorization")
+        if not _is_token_authorized(runtime.settings, token, auth_header):
+            await ws.close(code=4401, reason="Unauthorized")
+            return
         await ws.accept()
         runtime.clients.add(ws)
         runtime.client_locks[ws] = asyncio.Lock()
@@ -568,6 +618,141 @@ def create_app(
             await cancel_current()
         finally:
             cancel_pending_confirms()
+            runtime.clients.discard(ws)
+            runtime.client_locks.pop(ws, None)
+
+    # ---------- WebSocket 硬件设备终端 (#7) ----------
+
+    @app.websocket("/ws/device")
+    async def ws_device(ws: WebSocket) -> None:
+        token = ws.query_params.get("token")
+        auth_header = ws.headers.get("authorization")
+        if not _is_token_authorized(runtime.settings, token, auth_header):
+            await ws.close(code=4401, reason="Unauthorized")
+            return
+
+        await ws.accept()
+        runtime.clients.add(ws)
+        runtime.client_locks[ws] = asyncio.Lock()
+
+        device_id = f"dev_{uuid.uuid4().hex[:8]}"
+        registered = False
+        current_task: asyncio.Task[None] | None = None
+        turn_counter = 0
+
+        async def emit(payload: dict[str, Any]) -> None:
+            await runtime.send_json(ws, payload)
+            ptype = payload.get("type")
+            if ptype == "emotion":
+                await runtime.send_json(
+                    ws,
+                    emotion_to_hardware_action(
+                        str(payload.get("emotion", "neutral")),
+                        action=str(payload.get("emotion", "neutral")),
+                    ),
+                )
+            elif ptype == "gadget":
+                await runtime.send_json(
+                    ws, emotion_to_hardware_action("pocket", action="gadget")
+                )
+
+        async def cancel_current() -> None:
+            nonlocal current_task
+            if current_task is not None and not current_task.done():
+                current_task.cancel()
+                try:
+                    await current_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+            current_task = None
+
+        try:
+            await runtime.send_json(
+                ws,
+                {
+                    "type": "welcome",
+                    "protocol": "doraemon-device-v1",
+                    "assigned_device_id": device_id,
+                    "state": runtime.store.get_state(),
+                },
+            )
+            while True:
+                data = await ws.receive_json()
+                msg_type = str(data.get("type", "")).strip().lower()
+
+                if msg_type == "register":
+                    req_id = str(data.get("device_id") or device_id).strip()
+                    if registered and req_id != device_id:
+                        runtime.device_registry.unregister(device_id)
+                    device_id = req_id
+                    info = runtime.device_registry.register(
+                        device_id=device_id,
+                        device_type=str(data.get("device_type", "hardware")),
+                        name=str(data.get("name", device_id)),
+                        capabilities=list(data.get("capabilities") or []),
+                    )
+                    registered = True
+                    await runtime.send_json(
+                        ws, {"type": "registered", "device": info}
+                    )
+                    continue
+
+                if not registered:
+                    runtime.device_registry.register(
+                        device_id=device_id,
+                        device_type="hardware",
+                        name=device_id,
+                        capabilities=[],
+                    )
+                    registered = True
+
+                if msg_type in ("heartbeat", "ping"):
+                    runtime.device_registry.heartbeat(device_id)
+                    await runtime.send_json(
+                        ws, {"type": "heartbeat_ack", "device_id": device_id}
+                    )
+                    continue
+
+                if msg_type == "interrupt":
+                    await cancel_current()
+                    await emit({"type": "interrupted", "turn_id": turn_counter})
+                    continue
+
+                if msg_type == "feed_dorayaki":
+                    await cancel_current()
+                    turn_counter += 1
+                    tid = turn_counter
+                    current_task = asyncio.create_task(
+                        runtime.agent.handle_feed_dorayaki(emit=emit, turn_id=tid)
+                    )
+                    continue
+
+                if msg_type == "chat":
+                    await cancel_current()
+                    turn_counter += 1
+                    tid = turn_counter
+                    text = str(data.get("text", "")).strip()
+                    image_base64 = data.get("image_base64") or None
+                    user_emotion = data.get("user_emotion") or None
+                    current_task = asyncio.create_task(
+                        runtime.agent.handle_turn(
+                            text=text,
+                            emit=emit,
+                            turn_id=tid,
+                            image_base64=image_base64,
+                            user_emotion=user_emotion,
+                        )
+                    )
+                    continue
+
+        except WebSocketDisconnect:
+            await cancel_current()
+        except Exception as exc:
+            logger.debug("硬件 WebSocket 连接关闭: %s", exc)
+            await cancel_current()
+        finally:
+            if registered:
+                runtime.device_registry.unregister(device_id)
             runtime.clients.discard(ws)
             runtime.client_locks.pop(ws, None)
 

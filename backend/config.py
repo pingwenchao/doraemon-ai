@@ -18,6 +18,7 @@ VALID_TTS_PROVIDERS = ("edge", "cosyvoice", "gptsovits", "none")
 VALID_ASR_PROVIDERS = ("browser", "sensevoice")
 VALID_WAKE_ENGINES = ("browser", "openwakeword")
 VALID_MEMORY_BACKENDS = ("hybrid", "sqlite", "mem0")
+VALID_AVATAR_MODES = ("svg", "3d", "live2d")
 
 # 允许通过 API 更新并写入 .env 的字段映射：api_field -> (settings_attr, env_key)
 CONFIG_FIELD_MAP: dict[str, tuple[str, str]] = {
@@ -70,11 +71,16 @@ CONFIG_FIELD_MAP: dict[str, tuple[str, str]] = {
     "proactive_cooldown_minutes": ("proactive_cooldown_minutes", "PROACTIVE_COOLDOWN_MINUTES"),
     "dnd_start": ("dnd_start", "DND_START"),
     "dnd_end": ("dnd_end", "DND_END"),
+    # Avatar (#6)
+    "avatar_mode": ("avatar_mode", "AVATAR_MODE"),
+    "avatar_model_url": ("avatar_model_url", "AVATAR_MODEL_URL"),
+    # Hardware (#7)
+    "device_auth_token": ("device_auth_token", "DEVICE_AUTH_TOKEN"),
     # General
     "user_nickname": ("user_nickname", "USER_NICKNAME"),
 }
 
-SECRET_FIELDS = {"deepseek_api_key", "gemini_api_key", "custom_api_key"}
+SECRET_FIELDS = {"deepseek_api_key", "gemini_api_key", "custom_api_key", "device_auth_token"}
 BOOL_FIELDS = {
     "custom_supports_vision",
     "cosyvoice_stream",
@@ -151,6 +157,13 @@ class Settings(BaseSettings):
     proactive_cooldown_minutes: int = 45
     dnd_start: str = "23:30"
     dnd_end: str = "08:00"
+
+    # Avatar (#6)
+    avatar_mode: str = "svg"
+    avatar_model_url: str = ""
+
+    # Hardware multi-device auth (#7)
+    device_auth_token: str = ""
 
     user_nickname: str = "大雄"
     host: str = "127.0.0.1"
@@ -289,6 +302,11 @@ def get_safe_status(settings: Settings) -> dict[str, Any]:
             "dnd_start": settings.dnd_start,
             "dnd_end": settings.dnd_end,
         },
+        "avatar": {
+            "mode": settings.avatar_mode,
+            "model_url": settings.avatar_model_url,
+        },
+        "device_auth_enabled": bool(settings.device_auth_token.strip()),
     }
 
 
@@ -366,6 +384,11 @@ def update_runtime_config(
             candidate = str(raw_value).strip().lower()
             if candidate not in VALID_MEMORY_BACKENDS:
                 raise ValueError(f"不支持的记忆后端: {candidate}")
+            value = candidate
+        elif api_field == "avatar_mode":
+            candidate = str(raw_value).strip().lower()
+            if candidate not in VALID_AVATAR_MODES:
+                raise ValueError(f"不支持的形象渲染模式: {candidate}")
             value = candidate
         elif api_field in BOOL_FIELDS:
             if isinstance(raw_value, bool):

@@ -15,16 +15,35 @@
   // DOM 引用
   const connStatus = document.getElementById("connStatus");
   const providerPill = document.getElementById("providerPill");
+  const devicePill = document.getElementById("devicePill");
+  const petModeBtn = document.getElementById("petModeBtn");
   const wakeToggleBtn = document.getElementById("wakeToggleBtn");
   const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
   const sidebar = document.getElementById("sidebar");
   const avatarStage = document.getElementById("avatarStage");
   const emotionBadge = document.getElementById("emotionBadge");
+  const avatarModeSwitch = document.getElementById("avatarModeSwitch");
+  const avatarStatusTip = document.getElementById("avatarStatusTip");
+  const petBubble = document.getElementById("petBubble");
   const doraemonSvg = document.getElementById("doraemonSvg");
   const doraemonWrap = document.getElementById("doraemonWrap");
-  const pupilLeft = document.getElementById("pupilLeft");
-  const pupilRight = document.getElementById("pupilRight");
-  const mouthOpenGroup = document.getElementById("mouthOpenGroup");
+
+  const isPetMode = new URLSearchParams(window.location.search).get("mode") === "pet";
+  if (isPetMode) {
+    document.body.classList.add("pet-mode");
+    if (petBubble) petBubble.classList.remove("hidden");
+  }
+
+  const avatarManager = window.DoraemonAvatarManager
+    ? new window.DoraemonAvatarManager({
+        container: doraemonWrap,
+        svgEl: doraemonSvg,
+        stageEl: avatarStage,
+        onStatus: (txt) => {
+          if (avatarStatusTip) avatarStatusTip.textContent = txt;
+        },
+      })
+    : null;
 
   const chatMessages = document.getElementById("chatMessages");
   const emptyHint = document.getElementById("emptyHint");
@@ -176,8 +195,8 @@
       let sum = 0;
       for (let i = 0; i < 24; i++) sum += freqData[i];
       const avg = sum / 24;
-      const openScale = Math.min(1.15, Math.max(0.18, avg / 95));
-      mouthOpenGroup.style.transform = `scaleY(${openScale.toFixed(2)})`;
+      const openLevel = Math.min(1, Math.max(0.05, avg / 95));
+      if (avatarManager) avatarManager.setMouthOpen(openLevel);
       mouthRafId = requestAnimationFrame(tick);
     };
     mouthRafId = requestAnimationFrame(tick);
@@ -188,8 +207,8 @@
       cancelAnimationFrame(mouthRafId);
       mouthRafId = null;
     }
+    if (avatarManager) avatarManager.setMouthOpen(0);
     avatarStage.classList.remove("speaking");
-    mouthOpenGroup.style.transform = "scaleY(0.2)";
   }
 
   function clearAudioQueue() {
@@ -247,41 +266,67 @@
     }
   }
 
-  // 情绪与眼神交互
+  // 情绪与眼神交互（统一经由 AvatarManager 驱动 SVG / 3D / Live2D）
   function setEmotion(emotion) {
     const key = EMOTION_LABELS[emotion] ? emotion : "neutral";
     avatarStage.dataset.emotion = key;
     emotionBadge.textContent = EMOTION_LABELS[key];
+    if (avatarManager) avatarManager.setEmotion(key);
   }
 
-  // 自然眨眼
-  function scheduleBlink() {
-    const delay = 2600 + Math.random() * 3400;
-    setTimeout(() => {
-      doraemonSvg.classList.add("blinking");
-      setTimeout(() => {
-        doraemonSvg.classList.remove("blinking");
-        scheduleBlink();
-      }, 150);
-    }, delay);
-  }
-  scheduleBlink();
-
-  // 鼠标瞳孔跟随
+  // 鼠标视线追踪
   document.addEventListener("mousemove", (e) => {
-    const rect = doraemonSvg.getBoundingClientRect();
+    const rect = doraemonWrap.getBoundingClientRect();
     if (!rect.width) return;
     const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height * 0.25;
-    const dx = e.clientX - cx;
-    const dy = e.clientY - cy;
-    const angle = Math.atan2(dy, dx);
-    const dist = Math.min(5.5, Math.hypot(dx, dy) / 55);
-    const ox = (Math.cos(angle) * dist).toFixed(2);
-    const oy = (Math.sin(angle) * dist).toFixed(2);
-    pupilLeft.style.transform = `translate(${ox}px, ${oy}px)`;
-    pupilRight.style.transform = `translate(${ox}px, ${oy}px)`;
+    const cy = rect.top + rect.height * 0.3;
+    const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / 260));
+    const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / 260));
+    if (avatarManager) avatarManager.lookAt(nx, ny);
   });
+
+  // 形象切换器按钮
+  function syncModeChips(mode) {
+    if (!avatarModeSwitch) return;
+    avatarModeSwitch.querySelectorAll(".mode-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === mode);
+    });
+  }
+  if (avatarModeSwitch) {
+    avatarModeSwitch.querySelectorAll(".mode-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.mode;
+        const modelUrl = document.getElementById("cfgAvatarModelUrl")?.value.trim() || "";
+        if (avatarManager) avatarManager.setMode(mode, modelUrl);
+        syncModeChips(mode);
+        const sel = document.getElementById("cfgAvatarMode");
+        if (sel) sel.value = mode;
+      });
+    });
+  }
+
+  // 桌宠悬浮模式切换 & Electron 透明穿透桥接
+  if (petModeBtn) {
+    petModeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("pet-mode");
+      if (petBubble) {
+        petBubble.classList.toggle("hidden", !document.body.classList.contains("pet-mode"));
+      }
+    });
+  }
+  if (window.doraemonDesktop) {
+    doraemonWrap.addEventListener("mouseenter", () => {
+      window.doraemonDesktop.setIgnoreMouse(false);
+    });
+    doraemonWrap.addEventListener("mouseleave", () => {
+      if (document.body.classList.contains("pet-mode")) {
+        window.doraemonDesktop.setIgnoreMouse(true);
+      }
+    });
+    window.doraemonDesktop.onTrayAction((action) => {
+      if (action === "feed_dorayaki") dorayakiBtn.click();
+    });
+  }
 
   doraemonWrap.addEventListener("click", () => {
     playBellChime();
@@ -442,6 +487,22 @@
       document.getElementById("cfgDndStart").value = cfg.proactive.dnd_start || "23:30";
       document.getElementById("cfgDndEnd").value = cfg.proactive.dnd_end || "08:00";
       document.getElementById("cfgProactiveCooldown").value = String(cfg.proactive.cooldown_minutes ?? 45);
+    }
+    if (cfg.avatar) {
+      const mode = cfg.avatar.mode || "svg";
+      const modelUrl = cfg.avatar.model_url || "";
+      document.getElementById("cfgAvatarMode").value = mode;
+      document.getElementById("cfgAvatarModelUrl").value = modelUrl;
+      syncModeChips(mode);
+      if (avatarManager) avatarManager.setMode(mode, modelUrl);
+    }
+    if (typeof cfg.device_auth_enabled === "boolean") {
+      setBadge("badgeDeviceAuth", cfg.device_auth_enabled);
+      const b = document.getElementById("badgeDeviceAuth");
+      if (b) b.textContent = cfg.device_auth_enabled ? "已启用" : "未启用";
+    }
+    if (devicePill && typeof cfg.devices_online === "number") {
+      devicePill.textContent = `🤖 ${cfg.devices_online}`;
     }
   }
 
@@ -713,12 +774,15 @@
       case "text_delta":
         if (!activeAssistantBubble) {
           activeAssistantBubble = appendMessage("assistant", "");
+          if (petBubble) petBubble.textContent = "";
         }
         activeAssistantBubble.span.textContent += evt.text;
+        if (petBubble) petBubble.textContent = activeAssistantBubble.span.textContent.slice(-90);
         scrollToBottom();
         break;
       case "gadget":
         playBellChime();
+        if (avatarManager) avatarManager.playAction("pocket");
         appendGadgetCard(evt);
         if (evt.ui_card?.kind === "reminder") {
           loadReminders();
@@ -758,6 +822,7 @@
         playBellChime();
         setEmotion(evt.emotion || "pocket");
         appendMessage("assistant", evt.text, "proactive");
+        if (petBubble) petBubble.textContent = evt.text;
         if (evt.audio_base64) {
           enqueueAudio(evt.audio_base64, evt.mime);
         }
@@ -1279,6 +1344,9 @@
       dnd_start: document.getElementById("cfgDndStart").value.trim(),
       dnd_end: document.getElementById("cfgDndEnd").value.trim(),
       proactive_cooldown_minutes: parseInt(document.getElementById("cfgProactiveCooldown").value, 10) || 45,
+      avatar_mode: document.getElementById("cfgAvatarMode").value,
+      avatar_model_url: document.getElementById("cfgAvatarModelUrl").value.trim(),
+      device_auth_token: document.getElementById("cfgDeviceToken").value.trim(),
       persist_env: true,
     };
     const res = await fetch("/api/config", {
@@ -1292,6 +1360,7 @@
       document.getElementById("cfgDeepseekKey").value = "";
       document.getElementById("cfgGeminiKey").value = "";
       document.getElementById("cfgCustomKey").value = "";
+      document.getElementById("cfgDeviceToken").value = "";
       settingsFeedback.style.color = "#166534";
       settingsFeedback.textContent = "✅ 已保存并写入 .env！";
     } else {
