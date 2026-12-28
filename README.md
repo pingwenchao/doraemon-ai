@@ -198,9 +198,9 @@ Copy-Item .env.example .env
 
 ## 七、开发路线图 (Roadmap)
 
-| 里程碑 | 目标与任务 | 状态 | 关联 Issue |
+| 里程碑 | 目标与任务 | 状态 | 关联 Issue / Commit |
 | :--- | :--- | :--- | :--- |
-| **Milestone 1** | 软件版核心闭环（流式大脑 + 情绪标签 + 并行 TTS + SQLite 记忆 + 5 件道具 + SVG 动态前端） | ✅ 已完成 (v0.1) | — |
+| **Milestone 1** | 软件版核心闭环（流式大脑 + 情绪标签 + 并行 TTS + SQLite 记忆 + 5 件道具 + SVG 动态前端） | ✅ 已完成 (v0.1) | [80ce72a](https://github.com/pingwenchao/doraemon-ai/commit/80ce72a) (Initial Commit) |
 | **Milestone 2** | 接入本地 SenseVoice (FunASR) 语音识别与 Silero VAD 端点检测 | ✅ 已完成 (v0.2) | [#1](https://github.com/pingwenchao/doraemon-ai/issues/1) |
 | **Milestone 2** | 接入本地 CosyVoice / GPT-SoVITS 低延迟流式语音合成 | ✅ 已完成 (v0.2) | [#2](https://github.com/pingwenchao/doraemon-ai/issues/2) |
 | **Milestone 2** | 引入自定义离线语音唤醒词（openWakeWord：哆啦A梦） | ✅ 已完成 (v0.2) | [#8](https://github.com/pingwenchao/doraemon-ai/issues/8) |
